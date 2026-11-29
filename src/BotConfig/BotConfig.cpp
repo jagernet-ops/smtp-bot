@@ -1,21 +1,20 @@
 #include "BotConfig.hpp"
 #include <format>
 #include <fstream>
-#include <iostream>
+#include <stdexcept>
+
+namespace smtpbot {
 
 BotConfig::BotConfig(const std::string& path)
 {
     std::ifstream f(path);
 
     if (!f.good()) {
-        // TODO-1: replace with quill log
-        std::cout << std::format("Cannot find '{}'", path) << std::endl;
-        // TODO-0: throw exception, don't exit
-        exit(1);
+        throw std::runtime_error(std::format("Cannot find '{}'", path));
     }
 
     try {
-        auto config = json::parse(f);
+        auto config = nlohmann::json::parse(f);
         token = config["token"];
         smtp_url = config["smtp_url"];
         email = config["email"];
@@ -24,12 +23,9 @@ BotConfig::BotConfig(const std::string& path)
         debounce_seconds = config["debounce_seconds"];
         f.close();
     }
-    catch (json::exception j) {
-        // TODO-1: replace with quill log
-        std::cout << j.what() << std::endl;
+    catch (nlohmann::json::exception& j) {
         f.close();
-        // TODO-0: throw exception, don't exit
-        exit(1);
+        throw std::runtime_error(j.what());
     }
 }
 
@@ -39,3 +35,4 @@ std::string BotConfig::get_email() { return email; }
 std::string BotConfig::get_smtp_pass() { return smtp_pass; }
 std::vector<std::string> BotConfig::get_channels() { return channels; }
 int BotConfig::get_debounce_seconds() { return debounce_seconds; }
+} // namespace smtpbot
