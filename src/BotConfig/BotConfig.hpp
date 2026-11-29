@@ -1,6 +1,6 @@
 #include <nlohmann/json.hpp>
 
-using json = nlohmann::json;
+namespace smtpbot {
 
 /*
  * BotConfig loads JSON config file and provides
@@ -33,3 +33,4 @@ public:
     /* Seconds to wait before sending email for consecutive messages */
     int get_debounce_seconds();
 };
+} // namespace smtpbot
