@@ -15,12 +15,12 @@ BotConfig::BotConfig(const std::string& path)
 
     try {
         auto config = nlohmann::json::parse(f);
-        token = config["token"];
-        smtp_url = config["smtp_url"];
-        email = config["email"];
-        smtp_pass = config["smtp_pass"];
-        channels = config["channels"];
-        debounce_seconds = config["debounce_seconds"];
+        token = config.at("token");
+        smtp_url = config.at("smtp_url");
+        email = config.at("email");
+        smtp_pass = config.at("smtp_pass");
+        channels = config.at("channels");
+        debounce_seconds = config.at("debounce_seconds");
         f.close();
     }
     catch (nlohmann::json::exception& j) {
