@@ -1,5 +1,6 @@
-#include <dpp/message.h>
 #include "BotConfig/BotConfig.hpp"
+#include <curl/curl.h>
+#include <dpp/message.h>
 #include <string>
 
 /*
@@ -7,21 +8,21 @@
  * Use this to send emails.
  */
 class Mailer {
-    private:
-        std::vector<dpp::message> messages;
-        BotConfig config;
+private:
+    CURL* curl;
+    std::vector<dpp::message> messages;
+    std::string smtp_url;
+    std::string smtp_pass;
+    std::string from_email;
+    std::string to_email;
 
-    public:
-        Mailer(BotConfig c);
-        void add_message();
+public:
+    Mailer(BotConfig);
+    ~Mailer();
 
-        /* send an email containing all messages; this clears messages */
-        void send();
+    /* add a message to the current email */
+    void add_message(dpp::message);
 
-       // curl --ssl-reqd  -v
-       //     --url "smtps://smtp.smtp.com"
-       //     --user 'bob@bob:password'
-       //     --mail-from 'bob@bob'
-       //     --mail-rcpt 'bob@bob'
-       //     --upload-file mail.txt
+    /* send an email containing all messages; this clears messages */
+    void send();
 };

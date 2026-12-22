@@ -18,7 +18,8 @@ BotConfig::BotConfig(const std::string& path)
         auto config = json::parse(f);
         token = config["token"];
         smtp_url = config["smtp_url"];
-        email = config["email"];
+        from_email = config["to_email"];
+        to_email = config["from_email"];
         smtp_pass = config["smtp_pass"];
         channels = config["channels"];
         debounce_seconds = config["debounce_seconds"];
