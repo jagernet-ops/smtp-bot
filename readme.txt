@@ -40,7 +40,7 @@ Planned Features
 Tip: you can find relavent TODOs with `rg TODO-#`
 
 0. [ ] miscellaneous stuff
-1. [ ] use quill for logging
+1. [x] use quill for logging
 2. [x] read configuration from JSON (!4)
 
 

@@ -1,34 +1,61 @@
-#include "BotConfig/BotConfig.hpp"
+#include "Mailer/Mailer.hpp"
+#include <cstdlib>
 #include <dpp/dpp.h>
+#include <quill/LogFunctions.h>
+#include <quill/SimpleSetup.h>
+#include <stdexcept>
 
 const std::string CONFIG_JSON_PATH = "config.json";
 
 int main()
 {
-    // TODO-0: handle exceptions for config loading
-    auto config = BotConfig(CONFIG_JSON_PATH);
+    auto* logger = quill::simple_logger();
+    try {
+        auto config = smtpbot::BotConfig(CONFIG_JSON_PATH);
+        auto mailer = Mailer(config);
 
-    dpp::cluster bot(config.get_token(), dpp::i_default_intents | dpp::i_message_content);
+        mailer.send();
 
-    // TODO-1: use quill logger
-    bot.on_log(dpp::utility::cout_logger());
+        dpp::cluster bot(config.get_token(), dpp::i_default_intents | dpp::i_message_content);
 
-    bot.on_message_create([](const dpp::message_create_t& event) {
-        std::string content = event.msg.content;
-        std::string author = event.msg.author.global_name;
+        bot.on_log([&logger](const dpp::log_t& log) -> void {
+            dpp::loglevel level{log.severity};
+            switch (level) {
+            case dpp::loglevel::ll_info:
+                quill::info(logger, "DPPLOG: {}", log.message);
+                break;
+            case dpp::loglevel::ll_error:
+                quill::error(logger, "DPPLOG: {}", log.message);
+                break;
+            case dpp::loglevel::ll_debug:
+                quill::debug(logger, "DPPLOG: {}", log.message);
+                break;
+            default:
+                quill::error(logger, "DPPLOG: {}", log.message);
+            }
+        });
 
-        // TODO-A: bot should return if message is from itself
-        if (event.msg.author.is_bot()) {
-            return;
-        }
+        bot.on_message_create([](const dpp::message_create_t& event) {
+            std::string content = event.msg.content;
+            std::string author = event.msg.author.global_name;
 
-        if (event.msg.is_dm()) {
-            event.reply(std::format("you said '{}'", content));
-        }
-        else {
-            event.reply(std::format("{} said '{}'", author, content));
-        }
-    });
+            // TODO-A: bot should return if message is from itself
+            if (event.msg.author.is_bot()) {
+                return;
+            }
 
-    bot.start(dpp::st_wait);
+            if (event.msg.is_dm()) {
+                event.reply(std::format("you said '{}'", content));
+            }
+            else {
+                event.reply(std::format("{} said '{}'", author, content));
+            }
+        });
+
+        bot.start(dpp::st_wait);
+    }
+    catch (std::runtime_error& err) {
+        quill::error(logger, "ERROR - An error was thrown during main function: {}", err.what());
+        exit(1);
+    }
 }

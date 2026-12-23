@@ -69,3 +69,5 @@ Testing/
 config.json
 CMakeUserPresets.json
 .clangd
+
+send.sh
