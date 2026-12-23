@@ -18,8 +18,8 @@ BotConfig::BotConfig(const std::string& path)
         auto config = json::parse(f);
         token = config["token"];
         smtp_url = config["smtp_url"];
-        from_email = config["to_email"];
-        to_email = config["from_email"];
+        from_email = config["email"];
+        to_email = config["email"];
         smtp_pass = config["smtp_pass"];
         channels = config["channels"];
         debounce_seconds = config["debounce_seconds"];
@@ -36,7 +36,8 @@ BotConfig::BotConfig(const std::string& path)
 
 std::string BotConfig::get_token() { return token; }
 std::string BotConfig::get_smtp_url() { return smtp_url; }
-std::string BotConfig::get_email() { return email; }
+std::string BotConfig::get_to_email() { return to_email; }
+std::string BotConfig::get_from_email() { return from_email; }
 std::string BotConfig::get_smtp_pass() { return smtp_pass; }
 std::vector<std::string> BotConfig::get_channels() { return channels; }
 int BotConfig::get_debounce_seconds() { return debounce_seconds; }
