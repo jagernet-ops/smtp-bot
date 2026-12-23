@@ -1,4 +1,4 @@
-#include "BotConfig/BotConfig.hpp"
+#include "../BotConfig/BotConfig.hpp"
 #include <curl/curl.h>
 #include <dpp/message.h>
 #include <string>
@@ -10,18 +10,19 @@
 class Mailer {
 private:
     CURL* curl;
-    std::vector<dpp::message> messages;
+    std::queue<dpp::message> messages;
     std::string smtp_url;
     std::string smtp_pass;
     std::string from_email;
     std::string to_email;
+    struct curl_slist *recipients = NULL;
 
 public:
-    Mailer(BotConfig);
+    Mailer(smtpbot::BotConfig);
     ~Mailer();
 
-    /* add a message to the current email */
-    void add_message(dpp::message);
+    /* push a message to the current email queue */
+    void push_message(dpp::message);
 
     /* send an email containing all messages; this clears messages */
     void send();

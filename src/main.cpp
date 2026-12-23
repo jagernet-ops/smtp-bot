@@ -1,4 +1,4 @@
-#include "BotConfig/BotConfig.hpp"
+#include "Mailer/Mailer.hpp"
 #include <cstdlib>
 #include <dpp/dpp.h>
 #include <quill/LogFunctions.h>
@@ -12,6 +12,9 @@ int main()
     auto* logger = quill::simple_logger();
     try {
         auto config = smtpbot::BotConfig(CONFIG_JSON_PATH);
+        auto mailer = Mailer(config);
+
+        mailer.send();
 
         dpp::cluster bot(config.get_token(), dpp::i_default_intents | dpp::i_message_content);
 
