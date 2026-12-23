@@ -1,36 +1,32 @@
 #include "BotConfig.hpp"
 #include <format>
 #include <fstream>
-#include <iostream>
+#include <stdexcept>
+
+namespace smtpbot {
 
 BotConfig::BotConfig(const std::string& path)
 {
     std::ifstream f(path);
 
     if (!f.good()) {
-        // TODO-1: replace with quill log
-        std::cout << std::format("Cannot find '{}'", path) << std::endl;
-        // TODO-0: throw exception, don't exit
-        exit(1);
+        throw std::runtime_error(std::format("Cannot find '{}'", path));
     }
 
     try {
-        auto config = json::parse(f);
-        token = config["token"];
-        smtp_url = config["smtp_url"];
-        from_email = config["email"];
-        to_email = config["email"];
-        smtp_pass = config["smtp_pass"];
-        channels = config["channels"];
-        debounce_seconds = config["debounce_seconds"];
+        auto config = nlohmann::json::parse(f);
+        token = config.at("token");
+        smtp_url = config.at("smtp_url");
+        to_email = config.at("to_email");
+        from_email = config.at("from_email");
+        smtp_pass = config.at("smtp_pass");
+        channels = config.at("channels");
+        debounce_seconds = config.at("debounce_seconds");
         f.close();
     }
-    catch (json::exception j) {
-        // TODO-1: replace with quill log
-        std::cout << j.what() << std::endl;
+    catch (nlohmann::json::exception& j) {
         f.close();
-        // TODO-0: throw exception, don't exit
-        exit(1);
+        throw std::runtime_error(j.what());
     }
 }
 
@@ -41,3 +37,4 @@ std::string BotConfig::get_from_email() { return from_email; }
 std::string BotConfig::get_smtp_pass() { return smtp_pass; }
 std::vector<std::string> BotConfig::get_channels() { return channels; }
 int BotConfig::get_debounce_seconds() { return debounce_seconds; }
+} // namespace smtpbot
