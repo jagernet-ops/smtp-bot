@@ -1,5 +1,5 @@
 #include "Mailer.hpp"
-#include <format>
+#include <iostream>
 
 Mailer::Mailer(smtpbot::BotConfig c)
 {
@@ -19,6 +19,9 @@ Mailer::Mailer(smtpbot::BotConfig c)
     if (!curl) {
         // cURL didn't init right uh oh bad bad
     }
+
+    // create stream for email content
+    email_content = std::stringstream();
 };
 
 Mailer::~Mailer()
@@ -29,34 +32,45 @@ Mailer::~Mailer()
 
 void Mailer::push_message(dpp::message m) { messages.push(m); }
 
-/* this function writes data */
-static size_t WriteCallback(void* contents, size_t size, size_t nmemb, void* userp)
+/*
+ * This is a read callback function based on a prototype provided
+ * at this URL: https://curl.se/libcurl/c/CURLOPT_READFUNCTION.html.
+ * See usage: curl_easy_setopt(curl, CURLOPT_READDATA, &stream);
+ */
+size_t read_callback(char* buffer, size_t size, size_t n, void* data)
 {
-    ((std::string*)userp)->append((char*)contents, size * nmemb);
-    return size * nmemb;
+    std::stringstream* stream = (std::stringstream*)data;
+    size_t bytes_read = stream->readsome(buffer, size * n);
+    return bytes_read;
 }
 
 void Mailer::send()
 {
-    std::string buffer = "hello";
+    email_content << "I'm doing just fine, thank you for asking" << std::endl;
+    email_content << "I'm doing just fine, thank you for asking" << std::endl;
+    email_content << "this is the end" << std::endl;
 
-    curl_easy_setopt(curl, CURLOPT_URL, smtp_url.c_str());
+    curl_easy_setopt(curl, CURLOPT_USERNAME, from_email.c_str());
+    curl_easy_setopt(curl, CURLOPT_PASSWORD, smtp_pass.c_str());
 
-    curl_easy_setopt(curl, CURLOPT_MAIL_FROM, from_email.c_str());
-    curl_easy_setopt(curl, CURLOPT_URL, smtp_url.c_str());
-    curl_easy_setopt(curl, CURLOPT_USERPWD, std::format("{}:{}", from_email, smtp_pass).c_str());
+    curl_easy_setopt(curl, CURLOPT_URL, "smtps://smtp.purelymail.com");
+    // curl_easy_setopt(curl, CURLOPT_URL, smtp_url.c_str());
 
     // use SSL
-    curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
-    curl_easy_setopt(curl, CURLOPT_USE_SSL, CURLUSESSL_ALL);
-    curl_easy_setopt(curl, CURLOPT_TCP_KEEPALIVE, 1L);
+    CURLcode res = curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_3);
+    if (res != CURLE_OK) {
+        fprintf(stderr, "failed: %s\n", curl_easy_strerror(res));
+    }
+    curl_easy_setopt(curl, CURLOPT_USE_SSL, (long)CURLUSESSL_ALL);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
 
     // append to_email to recipient list
     recipients = curl_slist_append(recipients, to_email.c_str());
     curl_easy_setopt(curl, CURLOPT_MAIL_RCPT, recipients);
+    curl_easy_setopt(curl, CURLOPT_MAIL_FROM, from_email.c_str());
 
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
-    curl_easy_setopt(curl, CURLOPT_READDATA, &buffer);
+    curl_easy_setopt(curl, CURLOPT_READFUNCTION, read_callback);
+    curl_easy_setopt(curl, CURLOPT_READDATA, &email_content); // passed into 'data' argument
     curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
 
     // DELETE
@@ -69,4 +83,6 @@ void Mailer::send()
     if (result != CURLE_OK) {
         fprintf(stderr, "curl_easy_perform() failed: %s\n", curl_easy_strerror(result));
     }
+
+    email_content.clear();
 }
