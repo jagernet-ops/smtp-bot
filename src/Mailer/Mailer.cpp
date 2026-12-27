@@ -1,10 +1,11 @@
 #include "Mailer.hpp"
+#include <chrono>
 #include <format>
 #include <iostream>
 #include <quill/LogFunctions.h>
 
 // see RFC 5322
-std::string HEADERS = "Date: {}\r\n"
+std::string HEADERS = "Date: {:%a, %d %b %Y %T %z}\r\n"
                       "To: <{}>\r\n"
                       "From: {} <{}>\r\n"
                       "Subject: {}\r\n"
@@ -78,9 +79,11 @@ void Mailer::send()
         subject += "...";
     }
 
-    // format only supports string literals, TODO: actually put date
-    email_content << std::vformat(
-        HEADERS, std::make_format_args("date", to_email, who, from_email, subject));
+    auto date =
+        std::chrono::time_point_cast<std::chrono::seconds>(std::chrono::system_clock::now());
+    // format only supports string literals
+    email_content << std::vformat(HEADERS,
+                                  std::make_format_args(date, to_email, who, from_email, subject));
 
     // append messages
     while (!messages.empty()) {
