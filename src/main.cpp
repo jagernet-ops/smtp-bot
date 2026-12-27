@@ -14,8 +14,6 @@ int main()
         auto config = smtpbot::BotConfig(CONFIG_JSON_PATH);
         auto mailer = Mailer(config);
 
-        mailer.send();
-
         dpp::cluster bot(config.get_token(), dpp::i_default_intents | dpp::i_message_content);
 
         bot.on_log([&logger](const dpp::log_t& log) -> void {
@@ -31,11 +29,12 @@ int main()
                 quill::debug(logger, "DPPLOG: {}", log.message);
                 break;
             default:
+                // TODO: something mysterious is logging as err from DPP
                 quill::error(logger, "DPPLOG: {}", log.message);
             }
         });
 
-        bot.on_message_create([](const dpp::message_create_t& event) {
+        bot.on_message_create([&mailer](const dpp::message_create_t& event) {
             std::string content = event.msg.content;
             std::string author = event.msg.author.global_name;
 
@@ -45,7 +44,8 @@ int main()
             }
 
             if (event.msg.is_dm()) {
-                event.reply(std::format("you said '{}'", content));
+                mailer.push_message(event.msg);
+                mailer.send();
             }
             else {
                 event.reply(std::format("{} said '{}'", author, content));

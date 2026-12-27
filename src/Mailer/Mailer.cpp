@@ -1,5 +1,14 @@
 #include "Mailer.hpp"
+#include <format>
 #include <iostream>
+#include <quill/LogFunctions.h>
+
+// see RFC 5322
+std::string HEADERS = "Date: {}\r\n"
+                      "To: <{}>\r\n"
+                      "From: {} <{}>\r\n"
+                      "Subject: {}\r\n"
+                      "\r\n";
 
 Mailer::Mailer(smtpbot::BotConfig c)
 {
@@ -12,13 +21,13 @@ Mailer::Mailer(smtpbot::BotConfig c)
     // initialize cURL
     CURLcode result = curl_global_init(CURL_GLOBAL_ALL);
     if (result != CURLE_OK) {
-        // cURL didn't init right uh oh bad bad
+        throw std::runtime_error(
+            std::format("curl returned NOT OK on init: {}", curl_easy_strerror(result)));
     }
 
     curl = curl_easy_init();
-    if (!curl) {
-        // cURL didn't init right uh oh bad bad
-    }
+    if (!curl)
+        throw std::runtime_error("it is inconceivably over.");
 
     // create stream for email content
     email_content = std::stringstream();
@@ -37,31 +46,55 @@ void Mailer::push_message(dpp::message m) { messages.push(m); }
  * at this URL: https://curl.se/libcurl/c/CURLOPT_READFUNCTION.html.
  * See usage: curl_easy_setopt(curl, CURLOPT_READDATA, &stream);
  */
-size_t read_callback(char* buffer, size_t size, size_t n, void* data)
+size_t read_callback(char* buffer, size_t size, size_t n, void* stream)
 {
-    std::stringstream* stream = (std::stringstream*)data;
-    size_t bytes_read = stream->readsome(buffer, size * n);
-    return bytes_read;
+    return ((std::stringstream*)stream)->readsome(buffer, size * n);
 }
 
 void Mailer::send()
 {
-    email_content << "I'm doing just fine, thank you for asking" << std::endl;
-    email_content << "I'm doing just fine, thank you for asking" << std::endl;
-    email_content << "this is the end" << std::endl;
+    if (messages.empty()) {
+        // TODO: quill log that
+        std::cerr << "Mailer: cannot send an email with no messages." << std::endl;
+        return;
+    }
+
+    // clear the stream
+    email_content.str("");
+    email_content.clear();
+
+    auto m = messages.front();
+    auto who = "discord - " + m.author.username; // TODO: put multiple names in subject?
+    auto subject = m.content;
+
+    // trim subject and append ellipses
+    if (subject.length() > 47) {
+        subject.resize(47);
+
+        if (subject.ends_with(" ")) {
+            subject.pop_back();
+        }
+
+        subject += "...";
+    }
+
+    // format only supports string literals, TODO: actually put date
+    email_content << std::vformat(
+        HEADERS, std::make_format_args("date", to_email, who, from_email, subject));
+
+    // append messages
+    while (!messages.empty()) {
+        auto m = messages.front();
+        email_content << m.author.username << ": " << m.content << std::endl;
+        messages.pop();
+    }
 
     curl_easy_setopt(curl, CURLOPT_USERNAME, from_email.c_str());
     curl_easy_setopt(curl, CURLOPT_PASSWORD, smtp_pass.c_str());
+    curl_easy_setopt(curl, CURLOPT_URL, smtp_url.c_str());
 
-    curl_easy_setopt(curl, CURLOPT_URL, "smtps://smtp.purelymail.com");
-    // curl_easy_setopt(curl, CURLOPT_URL, smtp_url.c_str());
-
-    // use SSL
-    CURLcode res = curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_3);
-    if (res != CURLE_OK) {
-        fprintf(stderr, "failed: %s\n", curl_easy_strerror(res));
-    }
-    curl_easy_setopt(curl, CURLOPT_USE_SSL, (long)CURLUSESSL_ALL);
+    curl_easy_setopt(curl, CURLOPT_USE_SSL, CURLUSESSL_ALL);
+    curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_3);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
 
     // append to_email to recipient list
@@ -73,16 +106,13 @@ void Mailer::send()
     curl_easy_setopt(curl, CURLOPT_READDATA, &email_content); // passed into 'data' argument
     curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
 
-    // DELETE
+    // TODO: why PLAIN-AUTH???????
     curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
 
-    /* Send the message */
     CURLcode result = curl_easy_perform(curl);
 
-    /* Check for errors */
     if (result != CURLE_OK) {
-        fprintf(stderr, "curl_easy_perform() failed: %s\n", curl_easy_strerror(result));
+        // TODO: quill log that
+        std::cerr << std::format("curl could not send email: {}\n", curl_easy_strerror(result));
     }
-
-    email_content.clear();
 }
