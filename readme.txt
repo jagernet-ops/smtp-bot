@@ -40,11 +40,11 @@ Planned Features
 Tip: you can find relavent TODOs with `rg TODO-#`
 
 0. [ ] miscellaneous stuff
-1. [ ] use quill for logging
+1. [x] use quill for logging
 2. [x] read configuration from JSON (!4)
 
 
-3. [ ] sending email notifications following some format
+3. [/] sending email notifications following some format
        message attachments should be added to the email.
        emojis should be converted to plaintext. example message below
 
