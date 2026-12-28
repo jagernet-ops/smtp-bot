@@ -1,6 +1,7 @@
 #include "../BotConfig/BotConfig.hpp"
 #include <curl/curl.h>
 #include <dpp/message.h>
+#include <quill/SimpleSetup.h>
 #include <string>
 
 /*
@@ -16,11 +17,14 @@ private:
     std::string from_email;
     std::string to_email;
     std::stringstream email_content;
-    struct curl_slist *recipients = NULL;
+    quill::Logger* logger;
 
 public:
     Mailer(smtpbot::BotConfig);
     ~Mailer();
+
+    /* set a reference to the quill::Logger */
+    void set_logger(quill::Logger*);
 
     /* push a message to the messages queue */
     void push_message(dpp::message);

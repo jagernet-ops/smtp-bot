@@ -44,7 +44,7 @@ Tip: you can find relavent TODOs with `rg TODO-#`
 2. [x] read configuration from JSON (!4)
 
 
-3. [ ] sending email notifications following some format
+3. [/] sending email notifications following some format
        message attachments should be added to the email.
        emojis should be converted to plaintext. example message below
 

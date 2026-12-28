@@ -4,12 +4,16 @@
 #include <iostream>
 #include <quill/LogFunctions.h>
 
+#define MAX_SUBJECT 47
+
 // see RFC 5322
 std::string HEADERS = "Date: {:%a, %d %b %Y %T %z}\r\n"
                       "To: <{}>\r\n"
                       "From: {} <{}>\r\n"
                       "Subject: {}\r\n"
                       "\r\n";
+
+void Mailer::set_logger(quill::Logger* l) { logger = l; }
 
 Mailer::Mailer(smtpbot::BotConfig c)
 {
@@ -34,11 +38,7 @@ Mailer::Mailer(smtpbot::BotConfig c)
     email_content = std::stringstream();
 };
 
-Mailer::~Mailer()
-{
-    curl_easy_cleanup(curl);
-    curl_slist_free_all(recipients);
-}
+Mailer::~Mailer() { curl_easy_cleanup(curl); }
 
 void Mailer::push_message(dpp::message m) { messages.push(m); }
 
@@ -55,8 +55,7 @@ size_t read_callback(char* buffer, size_t size, size_t n, void* stream)
 void Mailer::send()
 {
     if (messages.empty()) {
-        // TODO: quill log that
-        std::cerr << "Mailer: cannot send an email with no messages." << std::endl;
+        quill::error(logger, "Mailer: cannot send an email with no messages.");
         return;
     }
 
@@ -69,19 +68,18 @@ void Mailer::send()
     auto subject = m.content;
 
     // trim subject and append ellipses
-    if (subject.length() > 47) {
-        subject.resize(47);
+    if (subject.length() > MAX_SUBJECT) {
+        subject.resize(MAX_SUBJECT);
 
         if (subject.ends_with(" ")) {
             subject.pop_back();
         }
-
         subject += "...";
     }
 
     auto date =
         std::chrono::time_point_cast<std::chrono::seconds>(std::chrono::system_clock::now());
-    // format only supports string literals
+    // format only supports string literals, prefer vformat
     email_content << std::vformat(HEADERS,
                                   std::make_format_args(date, to_email, who, from_email, subject));
 
@@ -92,30 +90,38 @@ void Mailer::send()
         messages.pop();
     }
 
+    // DMs do not have URLs
+    if (!m.is_dm()) {
+        email_content << std::endl << m.get_url() << std::endl;
+    }
+
     curl_easy_setopt(curl, CURLOPT_USERNAME, from_email.c_str());
     curl_easy_setopt(curl, CURLOPT_PASSWORD, smtp_pass.c_str());
     curl_easy_setopt(curl, CURLOPT_URL, smtp_url.c_str());
 
     curl_easy_setopt(curl, CURLOPT_USE_SSL, CURLUSESSL_ALL);
     curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_3);
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, true);
 
     // append to_email to recipient list
-    recipients = curl_slist_append(recipients, to_email.c_str());
+    struct curl_slist* recipients = curl_slist_append(nullptr, to_email.c_str());
     curl_easy_setopt(curl, CURLOPT_MAIL_RCPT, recipients);
     curl_easy_setopt(curl, CURLOPT_MAIL_FROM, from_email.c_str());
 
     curl_easy_setopt(curl, CURLOPT_READFUNCTION, read_callback);
     curl_easy_setopt(curl, CURLOPT_READDATA, &email_content); // passed into 'data' argument
-    curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
+    curl_easy_setopt(curl, CURLOPT_UPLOAD, true);
 
     // TODO: why PLAIN-AUTH???????
-    curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+    curl_easy_setopt(curl, CURLOPT_VERBOSE, true);
 
     CURLcode result = curl_easy_perform(curl);
-
-    if (result != CURLE_OK) {
-        // TODO: quill log that
-        std::cerr << std::format("curl could not send email: {}\n", curl_easy_strerror(result));
+    if (result == CURLE_OK) {
+        quill::info(logger, "Mailer: sent off email to {}", to_email);
     }
+    else {
+        quill::error(logger, "Mailer: curl exited with NOT OK: {}", curl_easy_strerror(result));
+    }
+
+    curl_slist_free_all(recipients);
 }
